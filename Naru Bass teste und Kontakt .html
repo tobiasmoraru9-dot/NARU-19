@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NARU — Audio Lab &amp; Releases</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --obsidian: #050506;
+      --surface: #0b0b0e;
+      --line: #23232b;
+      --crimson: #ff172f;
+      --crimson-dim: rgba(255, 23, 47, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      overflow-x: hidden;
+      background-color: var(--obsidian);
+      color: #f3f3f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      touch-action: manipulation;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+    }
+
+    /* Reaktiver Wellen-Hintergrund */
+    #waveCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Dezentes Film-Grain */
+    .film-grain {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.055;
+      background-image: radial-gradient(#ffffff 0.6px, transparent 0.6px);
+      background-size: 3px 3px;
+    }
+
+    .page-shell {
+      position: relative;
+      z-index: 2;
+    }
+
+    .panel {
+      background: rgba(11, 11, 14, 0.9);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* Industrielle Schieberegler */
+    input[type="range"].naru-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      background: #1b1b22;
+      border: 1px solid #2b2b35;
+      outline: none;
+      touch-action: pan-y;
+    }
+
+    input[type="range"].naru-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      background: var(--crimson);
+      border: 2px solid #ffffff;
+      cursor: pointer;
+    }
+
+    input[type="range"].naru-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      background: var(--crimson);
+      border: 2px solid #ffffff;
+      cursor: pointer;
+    }
+
+    /* 3D Subwoofer-Membran */
+    .sub-stage {
+      perspective: 900px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 0;
+    }
+
+    .sub-chassis {
+      width: min(100%, 340px);
+      aspect-ratio: 1 / 0.9;
+      transform-style: preserve-3d;
+      transform: rotateX(18deg);
+      will-change: transform;
+    }
+
+    .sub-basket {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: radial-gradient(circle at 50% 45%, #1c1c23 0%, #0d0d11 65%, #050506 100%);
+      border: 7px solid #2a2a33;
+      box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.95), 0 18px 40px rgba(0, 0, 0, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .sub-surround {
+      width: 87%;
+      height: 87%;
+      border-radius: 999px;
+      background: radial-gradient(circle at 50% 50%, transparent 64%, #1a1a21 72%, #393945 80%, #121217 92%, #070709 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform;
+    }
+
+    .sub-cone {
+      width: 78%;
+      height: 78%;
+      border-radius: 999px;
+      background: radial-gradient(circle at 50% 35%, #262630 0%, #111116 55%, #070709 100%);
+      border: 1px solid rgba(255, 23, 47, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform;
+    }
+
+    .sub-dustcap {
+      width: 44%;
+      height: 44%;
+      border-radius: 999px;
+      background: radial-gradient(circle at 40% 30%, #2b090e 0%, #110507 65%, #060203 100%);
+      border: 2px solid #35353e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      transition: border-color 120ms linear;
+    }
+
+    .preset-btn.active {
+      border-color: var(--crimson);
+      background: var(--crimson-dim);
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <canvas id="waveCanvas" aria-hidden="true"></canvas>
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <main class="page-shell mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-7 sm:px-6 sm:py-10">
+    <!-- Kopfzeile -->
+    <header class="panel rounded-2xl px-6 py-8 sm:px-9">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <span class="border border-[#ff172f]/60 bg-[#ff172f]/10 px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.22em] text-[#ff172f]">
+          Audio-Labor &amp; Releases
+        </span>
+        <span class="font-mono text-xs uppercase tracking-widest text-zinc-400">20–150 Hz · Sub-Bass-Gate</span>
+      </div>
+      <h1 class="mt-4 font-display text-5xl font-bold tracking-[0.18em] text-white sm:text-6xl">NARU</h1>
+      <p class="mt-2 max-w-2xl text-sm text-zinc-300">
+        Kompromissloses Sub-Bass-Labor in Schwarz und Signalrot: Sinus-Generator, stimmengefilterter Mikrofon-Sensor und Deck für <span class="font-semibold text-[#ff172f]">Ein Zug für Rot</span>.
+      </p>
+    </header>
+
+    <!-- 1. Sub-Bass-Test -->
+    <section class="panel rounded-2xl p-5 sm:p-7" aria-labelledby="gen-heading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="font-mono text-[11px] uppercase tracking-[0.2em] text-[#ff172f]">01 / Web-Audio-Generator</p>
+          <h2 id="gen-heading" class="mt-1 text-2xl font-bold text-white">Sub-Bass-Test (20–150 Hz)</h2>
+        </div>
+        <div class="flex items-center gap-2 font-mono text-xs">
+          <span id="dbReadout" class="border border-[#2b2b35] bg-[#060608] px-3 py-1.5 text-zinc-200">-∞ dB</span>
+          <span id="genStatus" class="border border-[#ff172f]/40 bg-[#ff172f]/10 px-3 py-1.5 text-[#ff172f]">BEREIT</span>
+        </div>
+      </div>
+
+      <!-- Schnellwahl-Presets -->
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button type="button" data-hz="28" class="preset-btn border border-[#2b2b35] bg-[#070709] px-3 py-1.5 font-mono text-xs text-zinc-200 transition">28 Hz</button>
+        <button type="button" data-hz="40" class="preset-btn active border border-[#2b2b35] bg-[#070709] px-3 py-1.5 font-mono text-xs text-zinc-200 transition">40 Hz</button>
+        <button type="button" data-hz="55" class="preset-btn border border-[#2b2b35] bg-[#070709] px-3 py-1.5 font-mono text-xs text-zinc-200 transition">55 Hz</button>
+        <button type="button" data-hz="80" class="preset-btn border border-[#2b2b35] bg-[#070709] px-3 py-1.5 font-mono text-xs text-zinc-200 transition">80 Hz</button>
+        <button type="button" data-hz="120" class="preset-btn border border-[#2b2b35] bg-[#070709] px-3 py-1.5 font-mono text-xs text-zinc-200 transition">120 Hz</button>
+      </div>
+
+      <!-- Oszilloskop + 3D-Membran -->
+      <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div class="border border-[#23232b] bg-[#050506] p-3">
+          <div class="mb-2 flex items-center justify-between font-mono text-[11px] text-zinc-400">
+            <span>OSZILLOSKOP</span>
+            <span id="scopeHz" class="text-[#ff172f]">40 Hz</span>
+          </div>
+          <canvas id="scopeCanvas" class="block h-44 w-full bg-[#040405]"></canvas>
+        </div>
+
+        <div class="border border-[#23232b] bg-[#050506] p-3">
+          <div class="mb-1 flex items-center justify-between font-mono text-[11px] text-zinc-400">
+            <span>3D-MEMBRANHUB</span>
+            <span id="coneModeLabel" class="text-zinc-300">RUHE</span>
+          </div>
+          <div class="sub-stage">
+            <div id="subChassis" class="sub-chassis">
+              <div class="sub-basket">
+                <div id="subSurround" class="sub-surround">
+                  <div id="subCone" class="sub-cone">
+                    <div id="subDustcap" class="sub-dustcap">
+                      <span id="subDustText" class="font-display text-sm font-bold tracking-[0.2em] text-[#6b6b76]">NARU</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Regler -->
+      <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="border border-[#23232b] bg-[#070709] p-4">
+          <div class="mb-2 flex items-baseline justify-between">
+            <label for="freqSlider" class="font-mono text-xs uppercase tracking-wider text-zinc-400">Frequenz</label>
+            <span class="font-display text-xl font-bold text-white"><span id="freqVal">40</span> <span class="text-sm text-[#ff172f]">Hz</span></span>
+          </div>
+          <input id="freqSlider" class="naru-slider" type="range" min="20" max="150" step="1" value="40" />
+        </div>
+
+        <div class="border border-[#23232b] bg-[#070709] p-4">
+          <div class="mb-2 flex items-baseline justify-between">
+            <label for="gainSlider" class="font-mono text-xs uppercase tracking-wider text-zinc-400">Pegel</label>
+            <span class="font-display text-xl font-bold text-white"><span id="gainVal">55</span> <span class="text-sm text-[#ff172f]">%</span></span>
+          </div>
+          <input id="gainSlider" class="naru-slider" type="range" min="1" max="100" step="1" value="55" />
+        </div>
+      </div>
+
+      <!-- Steuerung -->
+      <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <button id="bassStartBtn" type="button" class="border border-[#ff172f] bg-[#ff172f] px-4 py-3.5 font-display text-sm font-bold uppercase tracking-wider text-white transition hover:brightness-110 active:scale-[0.99]">
+          Bass starten
+        </button>
+        <button id="bassSweepBtn" type="button" class="border border-[#3a3a46] bg-[#14141a] px-4 py-3.5 font-display text-sm font-bold uppercase tracking-wider text-white transition hover:border-[#ff172f] active:scale-[0.99]">
+          Sweep 20–150 Hz
+        </button>
+        <button id="bassStopBtn" type="button" class="border border-[#2b2b35] bg-[#070709] px-4 py-3.5 font-display text-sm font-bold uppercase tracking-wider text-zinc-200 transition hover:border-[#ff172f] active:scale-[0.99]">
+          Stopp
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. Subwoofer & Kopfhörer-Sensor -->
+    <section class="panel rounded-2xl p-5 sm:p-7" aria-labelledby="sensor-heading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="font-mono text-[11px] uppercase tracking-[0.2em] text-[#ff172f]">02 / Stimmensperre</p>
+          <h2 id="sensor-heading" class="mt-1 text-2xl font-bold text-white">Subwoofer &amp; Kopfhörer-Sensor</h2>
+        </div>
+        <button id="sensorToggleBtn" type="button" class="border border-[#ff172f] bg-[#ff172f]/15 px-4 py-2.5 font-display text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#ff172f]/30">
+          Mikrofon starten
+        </button>
+      </div>
+
+      <p class="mt-2 text-xs text-zinc-400">
+        Strenges Sub-Bass-Gate (20–120 Hz gegen 180–4000 Hz Stimmen/Mitten): Stimmen bewegen die Membran nicht, nur echter Bass.
+      </p>
+
+      <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="border border-[#23232b] bg-[#060608] p-3">
+          <span class="block font-mono text-[10px] uppercase text-zinc-500">Gate-Status</span>
+          <span id="sensorSourceLabel" class="mt-1 block font-mono text-xs font-bold text-zinc-200">STANDBY</span>
+        </div>
+        <div class="border border-[#23232b] bg-[#060608] p-3">
+          <span class="block font-mono text-[10px] uppercase text-zinc-500">Live-Hz</span>
+          <span id="sensorLiveHz" class="mt-1 block font-display text-xl font-bold text-white">--</span>
+        </div>
+        <div class="border border-[#23232b] bg-[#060608] p-3">
+          <span class="block font-mono text-[10px] uppercase text-zinc-500">Tiefgang-Rekord</span>
+          <span id="sensorRecordHz" class="mt-1 block font-display text-xl font-bold text-[#ff172f]">--</span>
+        </div>
+        <div class="border border-[#23232b] bg-[#060608] p-3">
+          <div class="flex items-center justify-between font-mono text-[10px] uppercase text-zinc-500">
+            <span>Druck</span>
+            <span id="sensorPressurePct" class="text-zinc-200">0%</span>
+          </div>
+          <div class="mt-2 h-2 w-full bg-[#17171d]">
+            <div id="sensorPressureBar" class="h-full w-0 bg-[#ff172f] transition-[width] duration-75"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 border border-[#23232b] bg-[#050506] p-3">
+        <canvas id="sensorCanvas" class="block h-32 w-full bg-[#040405]"></canvas>
+      </div>
+    </section>
+
+    <!-- 3. Track-Deck: Ein Zug für Rot -->
+    <section class="panel rounded-2xl p-5 sm:p-7" aria-labelledby="track-heading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="font-mono text-[11px] uppercase tracking-[0.2em] text-[#ff172f]">03 / Browser-Speicher (IndexedDB)</p>
+          <h2 id="track-heading" class="mt-1 text-2xl font-bold text-white">Ein Zug für Rot</h2>
+        </div>
+        <span id="trackStorageBadge" class="border border-[#2b2b35] bg-[#060608] px-3 py-1.5 font-mono text-xs text-zinc-300">KEINE MP3</span>
+      </div>
+
+      <div class="mt-4 flex flex-wrap gap-2.5">
+        <button id="trackPlayBtn" type="button" class="border border-[#ff172f] bg-[#ff172f] px-5 py-3 font-display text-sm font-bold uppercase tracking-wider text-white transition hover:brightness-110">
+          Abspielen
+        </button>
+        <button id="trackStopBtn" type="button" class="border border-[#2b2b35] bg-[#070709] px-4 py-3 font-display text-sm font-bold uppercase tracking-wider text-zinc-200 transition hover:border-[#ff172f]">
+          Stopp
+        </button>
+        <label for="mp3UploadInput" class="cursor-pointer border border-[#3a3a46] bg-[#14141a] px-4 py-3 font-display text-sm font-bold uppercase tracking-wider text-white transition hover:border-[#ff172f]">
+          MP3 einfügen
+        </label>
+        <input id="mp3UploadInput" type="file" accept="audio/mpeg,audio/mp3,.mp3" class="sr-only" />
+        <button id="trackClearBtn" type="button" class="border border-[#2b2b35] bg-[#070709] px-4 py-3 font-mono text-xs uppercase tracking-wider text-zinc-300 transition hover:border-[#ff172f]">
+          Gespeicherte MP3 löschen
+        </button>
+      </div>
+
+      <p id="trackInfo" class="mt-3 font-mono text-xs text-zinc-400">
+        Deine MP3 wird lokal in IndexedDB gespeichert und bleibt nach dem Neuladen erhalten.
+      </p>
+      <audio id="trackAudio" controls preload="metadata" class="mt-3 w-full accent-[#ff172f]"></audio>
+    </section>
+
+    <!-- 4. Direktkontakt & Socials -->
+    <footer class="panel rounded-2xl p-5 sm:p-7">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="block font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">Direktkontakt</span>
+          <a href="mailto:narumoraru@gmail.com" class="font-display text-lg font-bold text-white hover:text-[#ff172f]">
+            narumoraru@gmail.com
+          </a>
+        </div>
+        <button id="copyMailBtn" type="button" class="border border-[#ff172f]/60 bg-[#ff172f]/10 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#ff172f]/25">
+          E-Mail kopieren
+        </button>
+      </div>
+
+      <div class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <a href="https://www.instagram.com/tobias643138?jplx=MTA2ejdoMWtwenhibQ%3D%3D&utm_source=qr" target="_blank" rel="noopener noreferrer" class="border border-[#23232b] bg-[#060608] px-4 py-3 font-mono text-xs text-zinc-200 transition hover:border-[#ff172f]">
+          Instagram · @tobias643138 ↗
+        </a>
+        <a href="https://www.tiktok.com/@naru_53?_r=1&_t=ZG-9CONEtYaQlt" target="_blank" rel="noopener noreferrer" class="border border-[#23232b] bg-[#060608] px-4 py-3 font-mono text-xs text-zinc-200 transition hover:border-[#ff172f]">
+          TikTok · @naru_53 ↗
+        </a>
+        <a href="https://youtube.com/@naru-s8t?si=cb5MgDm48RByEhix" target="_blank" rel="noopener noreferrer" class="border border-[#23232b] bg-[#060608] px-4 py-3 font-mono text-xs text-zinc-200 transition hover:border-[#ff172f]">
+          YouTube · @naru-s8t ↗
+        </a>
+      </div>
+    </footer>
+  </main>
+
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 border border-[#ff172f] bg-[#0b0b0e] px-5 py-2.5 font-mono text-xs font-bold text-white opacity-0 transition duration-200">
+    OK
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const MAIL = "narumoraru@gmail.com";
+      const toast = document.getElementById("toast");
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.remove("opacity-0");
+        toast.classList.add("opacity-100");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove("opacity-100");
+          toast.classList.add("opacity-0");
+        }, 1800);
+      }
+
+      // 1. Sub-Bass-Generator (Web Audio API)
+      const freqSlider = document.getElementById("freqSlider");
+      const gainSlider = document.getElementById("gainSlider");
+      const freqVal = document.getElementById("freqVal");
+      const gainVal = document.getElementById("gainVal");
+      const scopeHz = document.getElementById("scopeHz");
+      const dbReadout = document.getElementById("dbReadout");
+      const genStatus = document.getElementById("genStatus");
+      const coneModeLabel = document.getElementById("coneModeLabel");
+      const presetBtns = Array.from(document.querySelectorAll(".preset-btn"));
+
+      const waveCanvas = document.getElementById("waveCanvas");
+      const waveCtx = waveCanvas.getContext("2d");
+      const scopeCanvas = document.getElementById("scopeCanvas");
+      const scopeCtx = scopeCanvas.getContext("2d");
+      const sensorCanvas = document.getElementById("sensorCanvas");
+      const sensorCtx = sensorCanvas.getContext("2d");
+
+      const subChassis = document.getElementById("subChassis");
+      const subSurround = document.getElementById("subSurround");
+      const subCone = document.getElementById("subCone");
+      const subDustcap = document.getElementById("subDustcap");
+      const subDustText = document.getElementById("subDustText");
+
+      let audioCtx = null;
+      let osc = null;
+      let filter = null;
+      let compressor = null;
+      let gainNode = null;
+      let analyser = null;
+      let timeData = null;
+
+      let bassPlaying = false;
+      let bassSweeping = false;
+      let sweepStart = 0;
+      let stopCleanupTimer = null;
+
+      function setFreqUI(hz) {
+        const clamped = Math.max(20, Math.min(150, Math.round(hz)));
+        freqSlider.value = String(clamped);
+        freqVal.textContent = String(clamped);
+        scopeHz.textContent = `${clamped} Hz`;
+        presetBtns.forEach((b) => b.classList.toggle("active", Number(b.dataset.hz) === clamped));
+      }
+
+      // Garantiert hörbarer Pegel (inkl. Fallback-Mindestwert)
+      function getGain() {
+        const pct = Math.max(1, Math.min(100, Number(gainSlider.value) || 55));
+        const normalized = pct / 100;
+        return Math.max(0.18, normalized * 0.72);
+      }
+
+      async function initGenAudio() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return false;
+
+          if (!audioCtx) {
+            audioCtx = new AudioCtx();
+            filter = audioCtx.createBiquadFilter();
+            compressor = audioCtx.createDynamicsCompressor();
+            gainNode = audioCtx.createGain();
+            analyser = audioCtx.createAnalyser();
+
+            filter.type = "lowpass";
+            filter.frequency.value = 240;
+            filter.Q.value = 0.7;
+
+            compressor.threshold.value = -10;
+            compressor.knee.value = 12;
+            compressor.ratio.value = 3.5;
+            compressor.attack.value = 0.005;
+            compressor.release.value = 0.15;
+
+            gainNode.gain.value = 0.0001;
+            analyser.fftSize = 1024;
+            timeData = new Uint8Array(analyser.fftSize);
+
+            filter.connect(compressor);
+            compressor.connect(gainNode);
+            gainNode.connect(analyser);
+            analyser.connect(audioCtx.destination);
+          }
+
+          if (audioCtx.state === "suspended") {
+            await audioCtx.resume();
+          }
+          return audioCtx.state === "running";
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function stopOsc() {
+        if (osc) {
+          try { osc.stop(); } catch (_) {}
+          try { osc.disconnect(); } catch (_) {}
+          osc = null;
+        }
+      }
+
+      async function startBass(hz, isSweep) {
+        if (stopCleanupTimer) {
+          clearTimeout(stopCleanupTimer);
+          stopCleanupTimer = null;
+        }
+        setFreqUI(hz);
+        bassPlaying = true;
+        bassSweeping = Boolean(isSweep);
+        if (bassSweeping) sweepStart = performance.now();
+
+        const ok = await initGenAudio();
+        if (ok && audioCtx && filter && gainNode) {
+          stopOsc();
+          const now = audioCtx.currentTime;
+          osc = audioCtx.createOscillator();
+          osc.type = "sine";
+          const targetHz = Number(freqSlider.value) || 40;
+          osc.frequency.setValueAtTime(targetHz, now);
+
+          // Tiefpass weit genug öffnen, damit Obertöne/Sub-Fundament sauber durchkommen
+          filter.frequency.setTargetAtTime(Math.min(420, Math.max(180, targetHz * 3.0)), now, 0.02);
+
+          gainNode.gain.cancelScheduledValues(now);
+          gainNode.gain.setValueAtTime(Math.max(0.02, gainNode.gain.value), now);
+          gainNode.gain.linearRampToValueAtTime(getGain(), now + 0.03);
+
+          osc.connect(filter);
+          osc.start(now);
+          genStatus.textContent = bassSweeping ? `SWEEP · ${targetHz} HZ` : `AKTIV · ${targetHz} HZ`;
+        } else {
+          genStatus.textContent = "AUDIO BLOCKIERT";
+          showToast("Audio-Ausgabe im Browser prüfen");
+        }
+      }
+
+      function stopBass() {
+        bassPlaying = false;
+        bassSweeping = false;
+        if (audioCtx && gainNode) {
+          const now = audioCtx.currentTime;
+          gainNode.gain.cancelScheduledValues(now);
+          gainNode.gain.setTargetAtTime(0.0001, now, 0.02);
+        }
+        stopCleanupTimer = setTimeout(() => {
+          if (!bassPlaying) stopOsc();
+        }, 80);
+        dbReadout.textContent = "-∞ dB";
+        genStatus.textContent = "GESTOPPT";
+      }
+
+      document.getElementById("bassStartBtn").addEventListener("click", () => startBass(Number(freqSlider.value), false));
+      document.getElementById("bassSweepBtn").addEventListener("click", () => {
+        if (bassSweeping) stopBass();
+        else startBass(20, true);
+      });
+      document.getElementById("bassStopBtn").addEventListener("click", stopBass);
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener("click", () => startBass(Number(btn.dataset.hz) || 40, false));
+      });
+
+      freqSlider.addEventListener("input", () => {
+        const hz = Number(freqSlider.value) || 40;
+        setFreqUI(hz);
+        if (audioCtx && osc && filter && bassPlaying) {
+          const now = audioCtx.currentTime;
+          osc.frequency.setTargetAtTime(hz, now, 0.02);
+          filter.frequency.setTargetAtTime(Math.min(420, Math.max(180, hz * 3.0)), now, 0.02);
+          if (!bassSweeping) genStatus.textContent = `AKTIV · ${hz} HZ`;
+        }
+      });
+
+      gainSlider.addEventListener("input", () => {
+        gainVal.textContent = String(gainSlider.value);
+        if (audioCtx && gainNode && bassPlaying) {
+          gainNode.gain.setTargetAtTime(getGain(), audioCtx.currentTime, 0.02);
+        }
+      });
+
+      // 2. Subwoofer & Kopfhörer-Sensor (strenges Sub-Bass-Gate gegen Stimmen)
+      const sensorToggleBtn = document.getElementById("sensorToggleBtn");
+      const sensorSourceLabel = document.getElementById("sensorSourceLabel");
+      const sensorLiveHz = document.getElementById("sensorLiveHz");
+      const sensorRecordHz = document.getElementById("sensorRecordHz");
+      const sensorPressurePct = document.getElementById("sensorPressurePct");
+      const sensorPressureBar = document.getElementById("sensorPressureBar");
+
+      let micCtx = null;
+      let micStream = null;
+      let micAnalyser = null;
+      let micFreqData = null;
+      let sensorActive = false;
+      let recordMinHz = Infinity;
+      let sensorEnergy = 0;
+      let subBassGateOpen = false;
+      let subBassDominantHz = 0;
+
+      function evaluateSubBassGate(freqData, sampleRate) {
+        const nyquist = sampleRate / 2;
+        const binHz = nyquist / freqData.length;
+
+        const subStart = Math.max(1, Math.floor(20 / binHz));
+        const subEnd = Math.min(freqData.length - 1, Math.ceil(120 / binHz));
+        const midStart = Math.max(subEnd + 1, Math.floor(180 / binHz));
+        const midEnd = Math.min(freqData.length - 1, Math.ceil(4000 / binHz));
+
+        let subSum = 0;
+        let subCount = 0;
+        let subPeak = 0;
+        let subPeakHz = 0;
+        let lowestSubHz = null;
+
+        for (let i = subStart; i <= subEnd; i++) {
+          const v = freqData[i] / 255;
+          const hz = i * binHz;
+          subSum += v * v;
+          subCount++;
+          if (v > subPeak) {
+            subPeak = v;
+            subPeakHz = hz;
+          }
+          if (lowestSubHz === null && freqData[i] >= 95) {
+            lowestSubHz = hz;
+          }
+        }
+
+        let midSum = 0;
+        let midCount = 0;
+        for (let i = midStart; i <= midEnd; i++) {
+          const v = freqData[i] / 255;
+          midSum += v * v;
+          midCount++;
+        }
+
+        const subRms = subCount > 0 ? Math.sqrt(subSum / subCount) : 0;
+        const midRms = midCount > 0 ? Math.sqrt(midSum / midCount) : 0.0001;
+        const dominanceRatio = subRms / Math.max(0.015, midRms);
+        const gateOpen = subPeak >= 0.34 && subRms >= 0.12 && dominanceRatio >= 1.45;
+
+        return { gateOpen, subRms, subPeak, subPeakHz, lowestSubHz };
+      }
+
+      async function toggleSensor() {
+        if (sensorActive) {
+          sensorActive = false;
+          subBassGateOpen = false;
+          subBassDominantHz = 0;
+          sensorEnergy = 0;
+          if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+          if (micCtx) { try { await micCtx.close(); } catch (_) {} micCtx = null; }
+          sensorToggleBtn.textContent = "Mikrofon starten";
+          sensorSourceLabel.textContent = "STANDBY";
+          sensorLiveHz.textContent = "--";
+          sensorPressurePct.textContent = "0%";
+          sensorPressureBar.style.width = "0%";
+          return;
+        }
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+          });
+          micCtx = new AudioCtx();
+          const source = micCtx.createMediaStreamSource(micStream);
+          micAnalyser = micCtx.createAnalyser();
+          micAnalyser.fftSize = 4096;
+          micAnalyser.smoothingTimeConstant = 0.72;
+          micFreqData = new Uint8Array(micAnalyser.frequencyBinCount);
+          source.connect(micAnalyser);
+
+          sensorActive = true;
+          sensorToggleBtn.textContent = "Mikrofon stoppen";
+          sensorSourceLabel.textContent = "GATE 20–120 HZ";
+          showToast("Sensor aktiv (nur Sub-Bass)");
+        } catch (_) {
+          showToast("Mikrofon nicht freigegeben");
+        }
+      }
+      sensorToggleBtn.addEventListener("click", toggleSensor);
+
+      // 3. Track-Deck: Ein Zug für Rot (IndexedDB)
+      const trackAudio = document.getElementById("trackAudio");
+      const trackPlayBtn = document.getElementById("trackPlayBtn");
+      const trackStopBtn = document.getElementById("trackStopBtn");
+      const trackClearBtn = document.getElementById("trackClearBtn");
+      const mp3UploadInput = document.getElementById("mp3UploadInput");
+      const trackStorageBadge = document.getElementById("trackStorageBadge");
+      const trackInfo = document.getElementById("trackInfo");
+
+      let currentObjectUrl = null;
+      let dbPromise = null;
+
+      function openDb() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve) => {
+          if (!("indexedDB" in window)) return resolve(null);
+          const req = indexedDB.open("naru_obsidian_de_db", 1);
+          req.onupgradeneeded = () => req.result.createObjectStore("tracks");
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        });
+        return dbPromise;
+      }
+
+      async function saveTrack(file) {
+        const db = await openDb();
+        if (!db) return;
+        return new Promise((resolve) => {
+          const tx = db.transaction("tracks", "readwrite");
+          tx.objectStore("tracks").put({ name: file.name, blob: file }, "ein-zug-fuer-rot");
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      }
+
+      async function loadTrack() {
+        const db = await openDb();
+        if (!db) return null;
+        return new Promise((resolve) => {
+          const tx = db.transaction("tracks", "readonly");
+          const req = tx.objectStore("tracks").get("ein-zug-fuer-rot");
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      }
+
+      async function clearTrack() {
+        const db = await openDb();
+        if (db) {
+          const tx = db.transaction("tracks", "readwrite");
+          tx.objectStore("tracks").delete("ein-zug-fuer-rot");
+        }
+        trackAudio.pause();
+        trackAudio.removeAttribute("src");
+        trackAudio.load();
+        if (currentObjectUrl) { URL.revokeObjectURL(currentObjectUrl); currentObjectUrl = null; }
+        trackStorageBadge.textContent = "KEINE MP3";
+        trackInfo.textContent = "Deine MP3 wird lokal in IndexedDB gespeichert und bleibt nach dem Neuladen erhalten.";
+        showToast("MP3 gelöscht");
+      }
+
+      function attachBlob(blob, name) {
+        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = URL.createObjectURL(blob);
+        trackAudio.src = currentObjectUrl;
+        trackAudio.load();
+        trackStorageBadge.textContent = "GESPEICHERT";
+        trackInfo.textContent = `Gespeichert: ${name}`;
+      }
+
+      mp3UploadInput.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        attachBlob(file, file.name);
+        await saveTrack(file);
+        showToast("MP3 gespeichert");
+      });
+
+      trackClearBtn.addEventListener("click", clearTrack);
+
+      function syncTrackBtn() {
+        const playing = !trackAudio.paused && !trackAudio.ended;
+        trackPlayBtn.textContent = playing ? "Pause" : "Abspielen";
+      }
+
+      trackPlayBtn.addEventListener("click", async () => {
+        if (!trackAudio.paused) { trackAudio.pause(); syncTrackBtn(); return; }
+        if (!trackAudio.src) { mp3UploadInput.click(); return; }
+        try { await trackAudio.play(); syncTrackBtn(); } catch (_) { mp3UploadInput.click(); }
+      });
+
+      trackStopBtn.addEventListener("click", () => {
+        trackAudio.pause();
+        trackAudio.currentTime = 0;
+        syncTrackBtn();
+      });
+
+      trackAudio.addEventListener("play", syncTrackBtn);
+      trackAudio.addEventListener("pause", syncTrackBtn);
+      trackAudio.addEventListener("ended", syncTrackBtn);
+
+      loadTrack().then((entry) => {
+        if (entry && entry.blob) attachBlob(entry.blob, entry.name || "Ein Zug für Rot.mp3");
+      });
+
+      // 4. E-Mail kopieren
+      document.getElementById("copyMailBtn").addEventListener("click", () => {
+        const ta = document.createElement("textarea");
+        ta.value = MAIL;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); showToast("E-Mail kopiert"); }
+        catch (_) { showToast(MAIL); }
+        finally { document.body.removeChild(ta); }
+      });
+
+      // Canvas-Größen & Render-Schleife
+      function resizeAll() {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        waveCanvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+        waveCanvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+        waveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        [scopeCanvas, sensorCanvas].forEach((c) => {
+          const r = c.getBoundingClientRect();
+          c.width = Math.max(1, Math.floor(r.width * dpr));
+          c.height = Math.max(1, Math.floor(r.height * dpr));
+          c.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+        });
+      }
+
+      let phase = 0;
+      let wavePhase = 0;
+      let lastTime = performance.now();
+
+      function render(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+
+        if (bassSweeping) {
+          const p = ((now - sweepStart) % 8000) / 8000;
+          const hz = 20 + p * 130;
+          setFreqUI(hz);
+          if (audioCtx && osc && filter && bassPlaying) {
+            const t = audioCtx.currentTime;
+            osc.frequency.setTargetAtTime(hz, t, 0.02);
+            filter.frequency.setTargetAtTime(Math.min(420, Math.max(180, hz * 3.0)), t, 0.02);
+          }
+          genStatus.textContent = `SWEEP · ${Math.round(hz)} HZ`;
+        }
+
+        const hz = Number(freqSlider.value) || 40;
+        const gainNorm = (Number(gainSlider.value) || 55) / 100;
+        const trackPlaying = !trackAudio.paused && !trackAudio.ended;
+
+        // Sensor-Spektrum & Gate
+        const rw = sensorCanvas.clientWidth || 600;
+        const rh = sensorCanvas.clientHeight || 128;
+        sensorCtx.clearRect(0, 0, rw, rh);
+
+        let maxAmp = 0;
+        let peakHz = 0;
+        if (sensorActive && micAnalyser && micFreqData && micCtx) {
+          micAnalyser.getByteFrequencyData(micFreqData);
+          const nyquist = micCtx.sampleRate / 2;
+          const binHz = nyquist / micFreqData.length;
+          const maxBin = Math.min(micFreqData.length - 1, Math.ceil(160 / binHz));
+          const bars = 44;
+          const step = rw / bars;
+          for (let i = 0; i < bars; i++) {
+            const b = Math.max(1, Math.floor((i / bars) * maxBin));
+            const barHz = b * binHz;
+            const val = micFreqData[b] / 255;
+            if (val > maxAmp && barHz >= 20 && barHz <= 120) {
+              maxAmp = val;
+              peakHz = barHz;
+            }
+            const bh = Math.max(2, val * (rh - 6));
+            const isSubZone = barHz <= 120;
+            sensorCtx.fillStyle = (isSubZone && val > 0.34) ? "#ff172f" : "#383842";
+            sensorCtx.fillRect(i * step + 1, rh - bh, Math.max(2, step - 3), bh);
+          }
+
+          const gate = evaluateSubBassGate(micFreqData, micCtx.sampleRate);
+          subBassGateOpen = gate.gateOpen;
+          subBassDominantHz = gate.gateOpen ? Math.max(20, Math.min(120, gate.subPeakHz || 40)) : 0;
+
+          if (gate.gateOpen) {
+            sensorEnergy = sensorEnergy * 0.72 + Math.min(1, gate.subRms * 2.6) * 0.28;
+            const pct = Math.round(sensorEnergy * 100);
+            sensorPressurePct.textContent = `${pct}%`;
+            sensorPressureBar.style.width = `${pct}%`;
+            sensorSourceLabel.textContent = "SUB-BASS GESPERRT";
+
+            const liveHz = Math.round(gate.subPeakHz || peakHz);
+            sensorLiveHz.textContent = `${liveHz}`;
+            if (gate.lowestSubHz !== null) {
+              const lowHz = Math.round(gate.lowestSubHz);
+              if (lowHz < recordMinHz) {
+                recordMinHz = lowHz;
+                sensorRecordHz.textContent = `${recordMinHz}`;
+              }
+            }
+          } else {
+            sensorEnergy *= 0.65;
+            if (sensorEnergy < 0.02) sensorEnergy = 0;
+            const pct = Math.round(sensorEnergy * 100);
+            sensorPressurePct.textContent = `${pct}%`;
+            sensorPressureBar.style.width = `${pct}%`;
+            sensorSourceLabel.textContent = "GATE ZU";
+            sensorLiveHz.textContent = "--";
+          }
+        } else {
+          subBassGateOpen = false;
+          subBassDominantHz = 0;
+          sensorEnergy *= 0.85;
+          if (sensorEnergy < 0.01) sensorEnergy = 0;
+          sensorCtx.fillStyle = "#1b1b20";
+          const bars = 44;
+          const step = rw / bars;
+          for (let i = 0; i < bars; i++) {
+            sensorCtx.fillRect(i * step + 1, rh - 3, Math.max(2, step - 3), 3);
+          }
+        }
+
+        // Kontinuierliche 3D-Membranbewegung beim Basstest (garantierter Mindest-Hub)
+        const driveHz = bassPlaying ? hz : (subBassGateOpen ? subBassDominantHz : 0);
+        const cadence = bassPlaying ? (2.2 + ((hz - 20) / 130) * 6.0) : (2.0 + ((driveHz - 20) / 100) * 4.5);
+        if (bassPlaying || subBassGateOpen || sensorEnergy > 0.03) {
+          phase += Math.PI * 2 * cadence * dt;
+        }
+        const sineWave = (bassPlaying || subBassGateOpen || sensorEnergy > 0.03) ? Math.sin(phase) : 0;
+
+        let throwRatio = 0;
+        if (bassPlaying) {
+          const minFloor = 0.56;
+          const freqBoost = ((150 - hz) / 130) * 0.16;
+          throwRatio = Math.min(1.15, minFloor + gainNorm * 0.45 + freqBoost);
+          coneModeLabel.textContent = "GEN-LOCK";
+        } else if (subBassGateOpen && sensorEnergy > 0.04) {
+          throwRatio = Math.min(1.0, 0.25 + sensorEnergy * 0.75);
+          coneModeLabel.textContent = "MIKRO-SUB";
+        } else {
+          throwRatio = 0;
+          coneModeLabel.textContent = "RUHE";
+        }
+
+        subChassis.style.transform = `rotateX(${(18 - sineWave * 2.1 * throwRatio).toFixed(2)}deg)`;
+        subSurround.style.transform = `translateY(${(sineWave * 12 * throwRatio).toFixed(1)}px)`;
+        subCone.style.transform = `translateY(${(sineWave * 28 * throwRatio).toFixed(1)}px) scaleY(${(1 - sineWave * 0.085 * throwRatio).toFixed(3)})`;
+        if (bassPlaying || subBassGateOpen) {
+          subDustcap.style.borderColor = "#ff172f";
+          subDustText.style.color = "#ff172f";
+        } else {
+          subDustcap.style.borderColor = "#35353e";
+          subDustText.style.color = "#6b6b76";
+        }
+
+        // Oszilloskop
+        const sw = scopeCanvas.clientWidth || 600;
+        const sh = scopeCanvas.clientHeight || 176;
+        const smid = sh / 2;
+        scopeCtx.clearRect(0, 0, sw, sh);
+        scopeCtx.strokeStyle = "rgba(255, 23, 47, 0.22)";
+        scopeCtx.beginPath();
+        scopeCtx.moveTo(0, smid);
+        scopeCtx.lineTo(sw, smid);
+        scopeCtx.stroke();
+
+        const liveGen = bassPlaying && analyser && timeData && audioCtx && audioCtx.state === "running";
+        if (liveGen) analyser.getByteTimeDomainData(timeData);
+
+        scopeCtx.strokeStyle = bassPlaying ? "#ff172f" : "#444452";
+        scopeCtx.lineWidth = bassPlaying ? 2.4 : 1.5;
+        scopeCtx.beginPath();
+        for (let x = 0; x <= sw; x += 2) {
+          let y = smid;
+          if (liveGen) {
+            const idx = Math.min(timeData.length - 1, Math.floor((x / sw) * timeData.length));
+            y = smid + ((timeData[idx] - 128) / 128) * sh * 0.4;
+          } else {
+            y = smid + sineWave * (bassPlaying ? sh * 0.34 : sh * 0.06);
+          }
+          if (x === 0) scopeCtx.moveTo(x, y);
+          else scopeCtx.lineTo(x, y);
+        }
+        scopeCtx.stroke();
+
+        if (liveGen) {
+          let sum = 0;
+          for (let i = 0; i < timeData.length; i++) {
+            const v = (timeData[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / timeData.length);
+          dbReadout.textContent = rms > 0.001 ? `${Math.max(-60, Math.round(20 * Math.log10(rms)))} dB` : "-∞ dB";
+        }
+
+        // Reaktiver Wellen-Hintergrund
+        const ww = window.innerWidth;
+        const wh = window.innerHeight;
+        waveCtx.clearRect(0, 0, ww, wh);
+        const pulse = bassPlaying
+          ? (0.45 + gainNorm * 0.55)
+          : (subBassGateOpen ? (0.18 + sensorEnergy * 0.82) : (trackPlaying ? 0.25 : 0.05));
+        wavePhase += dt * (bassPlaying ? (1.8 + gainNorm * 3.0) : (subBassGateOpen ? (1.2 + sensorEnergy * 2.4) : (trackPlaying ? 1.4 : 0.55)));
+
+        const lines = [
+          { y: wh * 0.22, amp: 14 + pulse * 52, freq: 0.0042, alpha: 0.38 },
+          { y: wh * 0.50, amp: 18 + pulse * 68, freq: 0.0031, alpha: 0.52 },
+          { y: wh * 0.78, amp: 12 + pulse * 44, freq: 0.0053, alpha: 0.28 }
+        ];
+        lines.forEach((L, i) => {
+          waveCtx.beginPath();
+          waveCtx.strokeStyle = `rgba(255, 23, 47, ${L.alpha})`;
+          waveCtx.lineWidth = 1.25;
+          for (let x = 0; x <= ww; x += 10) {
+            const y = L.y + Math.sin(x * L.freq + wavePhase * (1 + i * 0.25) + i) * L.amp;
+            if (x === 0) waveCtx.moveTo(x, y);
+            else waveCtx.lineTo(x, y);
+          }
+          waveCtx.stroke();
+        });
+
+        requestAnimationFrame(render);
+      }
+
+      window.addEventListener("resize", resizeAll);
+      resizeAll();
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
